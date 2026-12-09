@@ -1,0 +1,70 @@
+# bobbin-dev — Apple II C dev environment (cc65 + bobbin) on Raspberry Pi
+#
+#   make               build every program in src/ into bin/<target>/
+#   make run           build + run one program:   make run PROG=hello
+#   make watch         build + run with auto-reload (see README):
+#                      edit src/, run `make` in another shell, bobbin
+#                      reboots the emulated machine with the new binary
+#   make clean         delete build products
+#
+#   make TARGET=apple2 run        classic Apple ][+  (6502, UPPERCASE only)
+#   make TARGET=apple2enh run     enhanced //e       (65C02, lowercase) [default]
+#
+# Binaries live in bin/<target>/ so switching TARGET always rebuilds —
+# the two targets produce incompatible machine code.
+
+TARGET ?= apple2enh
+PROG   ?= hello
+
+# cc65 target -> matching bobbin machine
+ifeq ($(TARGET),apple2)
+MACHINE := plus
+else
+MACHINE := enhanced
+endif
+
+BINDIR := bin/$(TARGET)
+
+# -D__EXEHDR__=0: link a flat binary instead of cc65's default AppleSingle
+# container — that's the raw format bobbin --load expects.
+# Programs are linked to run at $803, cc65's default Apple II start address.
+#
+# The cc65 runtime ends with `jmp DOSWARM` ($03D0), the DOS 3.3 warm-start
+# entry. A diskless bobbin boot has no DOS there, so `run` traps $03D0:
+# bobbin exits with status 0 the moment a finished program reaches it.
+CL65FLAGS := -t $(TARGET) -O --ld-args "-D__EXEHDR__=0"
+LOADAT    := 803
+EXITVEC   := 0x03D0
+
+SRC := $(wildcard src/*.c)
+BIN := $(SRC:src/%.c=$(BINDIR)/%.bin)
+
+.PHONY: all run watch clean
+
+all: $(BIN)
+
+$(BINDIR):
+	mkdir -p $@
+
+$(BINDIR)/%.bin: src/%.c | $(BINDIR)
+	cl65 $(CL65FLAGS) -o $@ $<
+
+run: $(BINDIR)/$(PROG).bin
+	bobbin --simple -m $(MACHINE) --delay-until INPUT \
+	       --load $(BINDIR)/$(PROG).bin --load-at $(LOADAT) --jump-to $(LOADAT) \
+	       --trap-success $(EXITVEC)
+
+# Watch mode can't trap (the trap would end the session). Instead a 3-byte
+# stub sits at $03D0 — JMP ($FFFC), which sends a finished program back to
+# the emulated BASIC prompt — and --watch reboots the machine whenever the
+# binary changes. Stop the session with Ctrl-C twice, then q.
+watch: $(BINDIR)/$(PROG).bin $(BINDIR)/exitstub.bin
+	bobbin --simple -m $(MACHINE) --delay-until INPUT --watch \
+	       --load $(BINDIR)/$(PROG).bin --load-at $(LOADAT) --jump-to $(LOADAT) \
+	       --load $(BINDIR)/exitstub.bin --load-at 3D0
+
+$(BINDIR)/exitstub.bin: | $(BINDIR)
+	printf '\154\374\377' > $@    # 6c fc ff = JMP ($FFFC)
+
+clean:
+	rm -rf bin
