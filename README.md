@@ -136,7 +136,7 @@ If you build with a plain `make` and only pass `PREFIX=/usr/local` to
 
 ## Working over SSH
 
-SSH into the Pi (LAN: `aldn@192.168.100.24`, or via Tailscale) and work
+SSH into the Pi (on your LAN, or via a VPN/Tailscale overlay) and work
 there: nano/vim on the Pi, or VS Code Remote-SSH. bobbin's `--simple`
 interface is line-oriented, so it behaves well over ssh — your program's
 output arrives as plain text.
@@ -213,6 +213,7 @@ bobbin -m enhanced --delay-until INPUT --load bin/apple2enh/hello.bin \
 
 ```
 bobbin-dev/
+├── LICENSE         # MIT
 ├── Makefile        # build / run / watch / clean — comments are the docs
 ├── README.md
 ├── src/
@@ -220,4 +221,8 @@ bobbin-dev/
 └── bin/            # build output: bin/apple2enh/, bin/apple2/ (gitignored)
 ```
 
-To publish: `git remote add origin <url>` then `git push -u origin main`.
+The repo lives at `git@github.com:0xAD/bobbin-dev.git` (branch `main`).
+
+## License
+
+MIT — see [LICENSE](LICENSE).
