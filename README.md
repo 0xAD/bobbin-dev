@@ -40,6 +40,7 @@ exited cleanly; bobbin's exit status is 0.
 | `make run`                     | build + run `src/hello.c`                   |
 | `make run PROG=foo`            | build + run `src/foo.c`                     |
 | `make watch PROG=foo`          | build + run with auto-reload (below)        |
+| `make tty PROG=foo`            | build + run on the full-screen (curses) interface — renders real screen memory, for programs that draw the screen directly (below) |
 | `make debug`                   | enter a running bobbin's debugger (below)   |
 | `make TARGET=apple2 run PROG=foo` | classic Apple ][+ target (uppercase only) |
 | `make clean`                   | delete `bin/`                               |
@@ -105,6 +106,25 @@ The debugger prompt (`>`) appears in terminal 1: `c` continues execution,
 `q` quits bobbin, `r`/`w` warm-reset, `rr` cold-reset, `SPC` single-steps
 (one instruction). bobbin's own README (`/usr/local/share/doc/bobbin/`)
 has the full debugger command list.
+
+## The two video interfaces
+
+bobbin can show your program's output two ways, and the choice matters:
+
+- **`run`/`watch` (`--simple`)** streams only what goes through the ROM's
+  COUT1 character-output routine — i.e. everything `printf`/`putchar`/`puts`
+  (stdio) print — as a terminal text flow. Writes straight to screen memory
+  (conio's `cputs`, or poking `$0400` yourself) are **invisible** here.
+- **`tty` (curses — bobbin's default interface)** renders the real 40x24
+  text page inside your terminal. Everything on the emulated screen shows:
+  stdio, conio, and direct screen-memory writes. Use it for programs that
+  draw the screen: `make tty PROG=stars`.
+
+Rule of thumb: printf-driven programs → `run`; screen-memory programs →
+`tty`. Both need a real terminal (ssh is fine).
+
+Sample programs in `src/`: `hello.c` (output), `prompt.c` (keyboard in —
+`make run PROG=prompt`), `stars.c` (full-screen control — `make tty PROG=stars`).
 
 ## Targets
 
@@ -238,10 +258,12 @@ bobbin -m enhanced --delay-until INPUT --load bin/apple2enh/hello.bin \
 ```
 bobbin-dev/
 ├── LICENSE         # MIT
-├── Makefile        # build / run / watch / debug / clean — comments are the docs
+├── Makefile        # build / run / watch / tty / debug / clean — comments are the docs
 ├── README.md
 ├── src/
-│   └── hello.c     # sample program
+│   ├── hello.c     # sample: output
+│   ├── prompt.c    # sample: keyboard in (level 1)
+│   └── stars.c     # sample: full-screen control (level 2)
 └── bin/            # build output: bin/apple2enh/, bin/apple2/ (gitignored)
 ```
 

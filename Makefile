@@ -5,6 +5,9 @@
 #   make watch         build + run with auto-reload (see README):
 #                      edit src/, run `make` in another shell, bobbin
 #                      reboots the emulated machine with the new binary
+#   make tty           build + run on the full-screen (curses) interface —
+#                      renders real screen memory, for programs that draw
+#                      the screen directly (see README)
 #   make debug         send ^C^C to a running bobbin from another shell —
 #                      enters its debugger (see README: Entering the debugger)
 #   make clean         delete build products
@@ -44,7 +47,7 @@ EXITVEC   := 0x03D0
 SRC := $(wildcard src/*.c)
 BIN := $(SRC:src/%.c=$(BINDIR)/%.bin)
 
-.PHONY: all run watch debug clean
+.PHONY: all run watch debug tty clean
 
 all: $(BIN)
 
@@ -70,6 +73,16 @@ watch: $(BINDIR)/$(PROG).bin $(BINDIR)/exitstub.bin
 
 $(BINDIR)/exitstub.bin: | $(BINDIR)
 	printf '\154\374\377' > $@    # 6c fc ff = JMP ($FFFC)
+
+# Full-screen (curses/tty) interface: bobbin renders the real text-page
+# memory as a 40x24 screen inside your terminal, so programs that draw the
+# screen directly (poke $0400+, stars.c) are visible. `run`/`watch` use the
+# --simple interface, which only streams ROM COUT1 output (printf & friends)
+# as a terminal text flow. Needs a real terminal — ssh is fine.
+tty: $(BINDIR)/$(PROG).bin
+	bobbin -m $(MACHINE) --delay-until INPUT \
+	       --load $(BINDIR)/$(PROG).bin --load-at $(LOADAT) --jump-to $(LOADAT) \
+	       --trap-success $(EXITVEC)
 
 # Drop a running bobbin session into its debugger — the "Ctrl-C twice"
 # gesture, scripted. bobbin's simple interface enters the debugger on two
