@@ -40,6 +40,7 @@ exited cleanly; bobbin's exit status is 0.
 | `make run`                     | build + run `src/hello.c`                   |
 | `make run PROG=foo`            | build + run `src/foo.c`                     |
 | `make watch PROG=foo`          | build + run with auto-reload (below)        |
+| `make debug`                   | enter a running bobbin's debugger (below)   |
 | `make TARGET=apple2 run PROG=foo` | classic Apple ][+ target (uppercase only) |
 | `make clean`                   | delete `bin/`                               |
 
@@ -82,6 +83,28 @@ Stop the session with Ctrl-C twice, then `q`.
 Note: after each auto-reboot the first line of the re-run can be swallowed
 by bobbin's prompt-output suppression (Quirks #3). From the second line on,
 everything displays.
+
+## Entering the debugger
+
+bobbin's debugger inspects the emulated machine mid-run: registers,
+disassembly, single-stepping. The gesture is **Ctrl-C twice** in bobbin's
+terminal — but typed ^C^C is racy: bobbin's input loop can reset its
+interrupt counter between the two presses and lose the pair. `make debug`
+scripts the reliable version — two SIGINTs ~50 ms apart — from a second
+shell:
+
+```
+# terminal 1
+make watch PROG=hello
+
+# terminal 2
+make debug              # or: make debug BPID=<pid>, if several bobbins are up
+```
+
+The debugger prompt (`>`) appears in terminal 1: `c` continues execution,
+`q` quits bobbin, `r`/`w` warm-reset, `rr` cold-reset, `SPC` single-steps
+(one instruction). bobbin's own README (`/usr/local/share/doc/bobbin/`)
+has the full debugger command list.
 
 ## Targets
 
@@ -193,7 +216,8 @@ bobbin -m enhanced --delay-until INPUT --load bin/apple2enh/hello.bin \
 5. **Crashes look like garbage.** A wild jump leaves the emulated CPU
    wandering through RAM and you'll see nonsense. Recover with Ctrl-C twice
    then `q`. To diagnose, add `--debug-on-brk` to the bobbin command or use
-   the debugger (Ctrl-C twice while running).
+   the debugger (Ctrl-C twice while running — or `make debug` from another
+   shell, see above).
 6. **Text only.** bobbin has no graphics or sound yet — fine for console
    programs.
 
@@ -214,7 +238,7 @@ bobbin -m enhanced --delay-until INPUT --load bin/apple2enh/hello.bin \
 ```
 bobbin-dev/
 ├── LICENSE         # MIT
-├── Makefile        # build / run / watch / clean — comments are the docs
+├── Makefile        # build / run / watch / debug / clean — comments are the docs
 ├── README.md
 ├── src/
 │   └── hello.c     # sample program

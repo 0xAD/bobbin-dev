@@ -5,6 +5,8 @@
 #   make watch         build + run with auto-reload (see README):
 #                      edit src/, run `make` in another shell, bobbin
 #                      reboots the emulated machine with the new binary
+#   make debug         send ^C^C to a running bobbin from another shell —
+#                      enters its debugger (see README: Entering the debugger)
 #   make clean         delete build products
 #
 #   make TARGET=apple2 run        classic Apple ][+  (6502, UPPERCASE only)
@@ -15,6 +17,9 @@
 
 TARGET ?= apple2enh
 PROG   ?= hello
+BPID   ?=
+# BPID: for `make debug` — signal one specific bobbin process instead of
+# every running one (e.g. make debug BPID=1234).
 
 # cc65 target -> matching bobbin machine
 ifeq ($(TARGET),apple2)
@@ -39,7 +44,7 @@ EXITVEC   := 0x03D0
 SRC := $(wildcard src/*.c)
 BIN := $(SRC:src/%.c=$(BINDIR)/%.bin)
 
-.PHONY: all run watch clean
+.PHONY: all run watch debug clean
 
 all: $(BIN)
 
@@ -65,6 +70,33 @@ watch: $(BINDIR)/$(PROG).bin $(BINDIR)/exitstub.bin
 
 $(BINDIR)/exitstub.bin: | $(BINDIR)
 	printf '\154\374\377' > $@    # 6c fc ff = JMP ($FFFC)
+
+# Drop a running bobbin session into its debugger — the "Ctrl-C twice"
+# gesture, scripted. bobbin's simple interface enters the debugger on two
+# consecutive Ctrl-C's, but typed ^C^C is racy: bobbin's input loop can
+# reset its interrupt counter between the two presses and the pair is lost.
+# Two SIGINTs ~50ms apart are deterministic (the pause lets the first one
+# get fully consumed before the second arrives).
+#
+# Run this from ANOTHER shell while `make run`/`make watch` is going; the
+# debugger prompt (>) then appears in that terminal — c = continue, q = quit.
+#   make debug            signal every running bobbin (the normal case: one)
+#   make debug BPID=1234  signal one specific session
+debug:
+	@pids="$(BPID)"; \
+	if [ -z "$$pids" ]; then pids=$$(pgrep -x bobbin); fi; \
+	if [ -z "$$pids" ]; then \
+		echo "make debug: no bobbin process found."; \
+		echo "  start one first: make run PROG=hello  (or: make watch PROG=hello)"; \
+		exit 1; \
+	fi; \
+	for p in $$pids; do \
+		echo "make debug: sending ^C^C to bobbin (pid $$p)"; \
+		kill -INT "$$p" || { echo "make debug: cannot signal pid $$p"; exit 1; }; \
+		sleep 0.05; \
+		kill -INT "$$p" || { echo "make debug: cannot signal pid $$p"; exit 1; }; \
+	done; \
+	echo "make debug: the debugger prompt (>) should appear in that terminal"
 
 clean:
 	rm -rf bin
